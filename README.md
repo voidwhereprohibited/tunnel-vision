@@ -1,5 +1,7 @@
 # Tunnel Vision
 
+**Play it now:** https://voidwhereprohibited.github.io/tunnel-vision/
+
 A one-button booth game about knowing when to look up. You play against the last person who sat down.
 
 **Hold** any key to fix the core. **Let go** when something red comes at you. The longer you hold, the less you can see. Then you swap: you are in the dark, and you rush the last player while they work. Your own habits become the next player's opponent.
