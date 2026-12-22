@@ -15,3 +15,16 @@ export function decideWinner(leftScore, rightScore) {
   if (rightScore > leftScore) return 'right';
   return 'draw';
 }
+
+export function duelWords(roles, event, reason) {
+  const name = (player) => player === 'left' ? 'Left' : 'Right';
+  const lines = {
+    spotted: `${name(roles.worker)} saw it`,
+    baited: `${name(roles.worker)} was looking`,
+    finished: `${name(roles.worker)} fixed the core`,
+    'held off': `${name(roles.hunter)} ran out of rushes`,
+    caught: `${name(roles.hunter)} got them`,
+    time: `${name(roles.worker)} ran out of time`,
+  };
+  return lines[event === 'over' ? reason : event] || '';
+}

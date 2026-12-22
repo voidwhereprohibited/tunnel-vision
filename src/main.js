@@ -2,7 +2,7 @@ import { createRound, step, ghostWorker, ghostHunter, readTell, scoreWork, score
 import { load, record, clear, onChange } from './store.js';
 import { makeView } from './draw.js';
 import { wake, drone, cue, toggleMute } from './sound.js';
-import { readyState, rolesForRound, decideWinner } from './duel.js';
+import { readyState, rolesForRound, decideWinner, duelWords } from './duel.js';
 
 const $ = (q) => document.querySelector(q);
 const boardOnly = new URLSearchParams(location.search).has('board');
@@ -109,9 +109,10 @@ function prepareDuelRound(number) {
   duelDown = { left: false, right: false };
   round = createRound();
   newAngle();
-  const role = (player, key) => duel.roles.worker === player ? `Worker. Hold ${key}.` : `Hunter. Tap ${key}.`;
-  $('#duel-left-role').textContent = role('left', 'A');
-  $('#duel-right-role').textContent = role('right', 'L');
+  $('#duelBrief h2').textContent = `Round ${number}`;
+  const role = (player) => duel.roles.worker === player ? 'Hold to fix the core' : 'Tap to rush them';
+  $('#duel-left-role').textContent = role('left');
+  $('#duel-right-role').textContent = role('right');
   refreshDuelReady();
   show('duelBrief');
 }
@@ -130,6 +131,8 @@ function beginDuel() {
 
 function refreshDuelReady() {
   const ready = readyState(duel.ready.left, duel.ready.right);
+  $('#duel-left-column').classList.toggle('ready', ready.left);
+  $('#duel-right-column').classList.toggle('ready', ready.right);
   $('#duel-left-ready').textContent = ready.left ? 'Ready' : 'Press A to get ready';
   $('#duel-right-ready').textContent = ready.right ? 'Ready' : 'Press L to get ready';
 }
@@ -137,8 +140,8 @@ function refreshDuelReady() {
 function react(events, mine) {
   for (const e of events) {
     if (e === 'visible' && mine === 'worker') cue.visible();
-    if (e === 'spotted') { cue.spotted(); say(mine === 'worker' ? 'You saw them' : 'They saw you', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
-    if (e === 'baited') { cue.baited(); say(mine === 'worker' ? 'They missed' : 'They were looking', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
+    if (e === 'spotted') { cue.spotted(); say(duel ? duelWords(duel.roles, e) : mine === 'worker' ? 'You saw them' : 'They saw you', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
+    if (e === 'baited') { cue.baited(); say(duel ? duelWords(duel.roles, e) : mine === 'worker' ? 'They missed' : 'They were looking', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
     if (e === 'dash') say('');
     if (e === 'over') {
       if (round.reason === 'caught') { cue.caught(); view.hit(); } else if (round.winner === mine) cue.finished(); else cue.baited();
@@ -146,7 +149,7 @@ function react(events, mine) {
         worker: { finished: 'Core fixed', 'held off': 'You held them off', caught: 'Caught', time: 'Out of time' },
         hunter: { finished: 'They finished', 'held off': 'Out of rushes', caught: 'Got them', time: 'They ran out of time' },
       };
-      say(words[mine][round.reason], round.winner === mine ? '' : '#f2412a');
+      say(duel ? duelWords(duel.roles, e, round.reason) : words[mine][round.reason], round.winner === mine ? '' : '#f2412a');
     }
   }
 }
@@ -156,13 +159,23 @@ function showDuelResults() {
   $('#duel-verdict').textContent = winner === 'draw' ? 'Draw' : `${winner === 'left' ? 'Left' : 'Right'} player wins`;
   $('#duel-left-score').textContent = `Left: ${duel.scores.left.toLocaleString('en-US')}`;
   $('#duel-right-score').textContent = `Right: ${duel.scores.right.toLocaleString('en-US')}`;
-  const tellLine = (player, name) => {
+  const tellTable = (player, name) => {
     const tell = readTell(duel.tells[player]);
-    const value = (n) => n === null ? 'none' : secs(n);
-    return `${name}: ${tell.holds} holds. Usual ${value(tell.usual)}. Longest ${value(tell.longest)}. Reaction ${value(tell.reaction)}. Rush ${value(tell.trigger)}.`;
+    const rows = [
+      ['Looks up after', tell.usual === null ? null : secs(tell.usual)],
+      ['Longest hold', tell.longest === null ? null : secs(tell.longest)],
+      ['Reacts in', tell.reaction === null ? null : ms(tell.reaction)],
+      ['Rushes after a hold of', tell.trigger === null ? null : secs(tell.trigger)],
+    ].filter((row) => row[1] !== null);
+    const table = document.createElement('table');
+    for (const row of rows) {
+      const tr = table.insertRow();
+      row.forEach((value) => (tr.insertCell().textContent = value));
+    }
+    return [el('h3', name), table];
   };
-  $('#duel-left-tell').textContent = tellLine('left', 'Left tell');
-  $('#duel-right-tell').textContent = tellLine('right', 'Right tell');
+  $('#duel-left-tell').replaceChildren(...tellTable('left', 'Left'));
+  $('#duel-right-tell').replaceChildren(...tellTable('right', 'Right'));
   show('duelResult');
 }
 
@@ -313,9 +326,13 @@ function release(e) {
 
 addEventListener('keydown', (e) => {
   if (asking) { asking = false; $('#confirm').classList.remove('on'); if (e.code === 'KeyY') { clear(); boardOnly ? board() : attract(); } return; }
+  if (duel && state === 'duelResult') {
+    if (e.repeat) return;
+    if (e.code === 'Escape' || clock >= 1.5) { e.preventDefault(); attract(); }
+    return;
+  }
   if (e.code === 'Escape') { if (!boardOnly) attract(); return; }
   if (duel) {
-    if (state === 'duelResult') { e.preventDefault(); attract(); return; }
     if (e.repeat || e.key === 'Shift') return;
     const player = e.code === 'KeyA' ? 'left' : e.code === 'KeyL' ? 'right' : null;
     if (!player) return;

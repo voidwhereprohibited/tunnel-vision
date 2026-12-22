@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readyState, rolesForRound, decideWinner } from '../src/duel.js';
+import { readyState, rolesForRound, decideWinner, duelWords } from '../src/duel.js';
 
 test('both players must be ready to start', () => {
   assert.deepEqual(readyState(false, false), { left: false, right: false, ready: false });
@@ -18,4 +18,15 @@ test('higher score wins and equal scores draw', () => {
   assert.equal(decideWinner(12, 8), 'left');
   assert.equal(decideWinner(8, 12), 'right');
   assert.equal(decideWinner(8, 8), 'draw');
+});
+
+test('duel round words name the side involved', () => {
+  const roles = rolesForRound(1);
+  assert.equal(duelWords(roles, 'spotted'), 'Left saw it');
+  assert.equal(duelWords(roles, 'baited'), 'Left was looking');
+  assert.equal(duelWords(roles, 'over', 'finished'), 'Left fixed the core');
+  assert.equal(duelWords(roles, 'over', 'held off'), 'Right ran out of rushes');
+  assert.equal(duelWords(roles, 'over', 'caught'), 'Right got them');
+  assert.equal(duelWords(roles, 'over', 'time'), 'Left ran out of time');
+  assert.equal(duelWords(rolesForRound(2), 'spotted'), 'Right saw it');
 });

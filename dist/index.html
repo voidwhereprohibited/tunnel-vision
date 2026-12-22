@@ -38,8 +38,12 @@ h2{font-size:min(12vmin,9vw)}
 #call .big{font-size:24vmin;color:var(--cream);-webkit-text-stroke:0}
 #duelBrief{grid-template-columns:1fr;align-content:space-between;background:var(--ink)}
 #duelBrief .players{display:grid;grid-template-columns:1fr 1fr;gap:6vw}
-#duelBrief .players p{margin-top:1em;font-size:max(18px,3vmin)}
-#duelBrief .players .ready{color:var(--dim)}
+#duelBrief .player{padding:3vmin;min-width:0}
+#duelBrief .player h3{font-family:"Archivo Black",sans-serif;font-weight:400;font-size:24vmin;line-height:.9}
+#duelBrief .player .job{margin-top:.5em;font-size:4vmin}
+#duelBrief .player .ready{margin-top:1em;font-size:max(16px,2.6vmin);color:var(--dim)}
+#duelBrief .player.ready{background:var(--cream);color:var(--ink)}
+#duelBrief .player.ready .ready{color:var(--ink)}
 #say{position:fixed;left:7vw;bottom:7vmin;font-family:"Archivo Black";font-size:5.4vmin;line-height:1;letter-spacing:-.03em;pointer-events:none;max-width:17vw}
 #role{position:fixed;left:7vw;top:7vmin;pointer-events:none;max-width:20vw;font-size:max(16px,2.8vmin)}
 #result{grid-template-columns:1fr 1fr;gap:6vw;background:var(--ink);align-content:space-between}
@@ -52,7 +56,11 @@ h2{font-size:min(12vmin,9vw)}
 #duelResult{grid-template-columns:1fr;align-content:space-between;gap:3vmin;background:var(--ink)}
 #duelResult .duel-scores,#duelResult .duel-tells{display:grid;grid-template-columns:1fr 1fr;gap:4vw}
 #duelResult .duel-scores p{font-size:min(10vmin,7vw)}
-#duelResult .duel-tells p{font-size:max(15px,2vmin);line-height:1.35;color:var(--dim)}
+#duelResult .duel-tells{color:var(--cream);font-size:max(16px,2.6vmin);line-height:1.25}
+#duelResult .duel-tells h3{font-family:"Archivo Black",sans-serif;font-size:4vmin;font-weight:400;margin-bottom:.5em}
+#duelResult .duel-tells table{border-collapse:collapse;width:100%}
+#duelResult .duel-tells td{padding:.3em 0;border-top:1px solid #333746}
+#duelResult .duel-tells td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #duelResult .press{font-size:max(16px,2.4vmin)}
 #name{display:flex;gap:2vmin;grid-column:1/3;align-items:end}
 #name span{font-family:"Archivo Black";font-size:14vmin;line-height:1;width:1.05em;text-align:center;border-bottom:.8vmin solid #444a5c;color:var(--dim)}
@@ -74,9 +82,9 @@ h2{font-size:min(12vmin,9vw)}
 <section id="attract" class="screen"><h1>Tunnel<br>Vision</h1><div class="attract-instructions"><div class="press">Press any key to take the seat</div><p>Press 2 for a duel.</p></div><div class="top"><b>Best today</b><ol></ol></div></section>
 <section id="brief" class="screen"><h2></h2><div class="rules"></div><div class="press"></div><div id="tell"></div></section>
 <section id="call" class="screen"><div class="big"></div></section>
-<section id="duelBrief" class="screen"><h2>Get ready</h2><div class="players"><div><h3>Left player</h3><p id="duel-left-role"></p><p id="duel-left-ready" class="ready"></p></div><div><h3>Right player</h3><p id="duel-right-role"></p><p id="duel-right-ready" class="ready"></p></div></div><div class="press">Press your key when ready</div></section>
+<section id="duelBrief" class="screen"><h2>Round 1</h2><div class="players"><div class="player" id="duel-left-column"><h3>A</h3><p id="duel-left-role" class="job"></p><p id="duel-left-ready" class="ready"></p></div><div class="player" id="duel-right-column"><h3>L</h3><p id="duel-right-role" class="job"></p><p id="duel-right-ready" class="ready"></p></div></div><div class="press">Press your key when ready</div></section>
 <section id="result" class="screen"><div><p id="verdict"></p><div class="big score"></div></div><div id="mine"></div><div id="name"></div></section>
-<section id="duelResult" class="screen"><h2 id="duel-verdict"></h2><div class="duel-scores"><p id="duel-left-score"></p><p id="duel-right-score"></p></div><div class="duel-tells"><p id="duel-left-tell"></p><p id="duel-right-tell"></p></div><div class="press">Press any key or wait 12 seconds</div></section>
+<section id="duelResult" class="screen"><h2 id="duel-verdict"></h2><div class="duel-scores"><p id="duel-left-score"></p><p id="duel-right-score"></p></div><div class="duel-tells"><div id="duel-left-tell"></div><div id="duel-right-tell"></div></div><div class="press">Press any key to finish</div></section>
 <section id="board" class="screen board"><h2>Best today</h2><ol></ol><p class="chair"></p></section>
 <div id="confirm">Clear every score and the last player? Press Y to clear, any other key to keep them.</div>
 <script type="module">const $core = (() => {
@@ -500,14 +508,27 @@ function decideWinner(leftScore, rightScore) {
   if (rightScore > leftScore) return 'right';
   return 'draw';
 }
-return { readyState, rolesForRound, decideWinner };
+
+function duelWords(roles, event, reason) {
+  const name = (player) => player === 'left' ? 'Left' : 'Right';
+  const lines = {
+    spotted: `${name(roles.worker)} saw it`,
+    baited: `${name(roles.worker)} was looking`,
+    finished: `${name(roles.worker)} fixed the core`,
+    'held off': `${name(roles.hunter)} ran out of rushes`,
+    caught: `${name(roles.hunter)} got them`,
+    time: `${name(roles.worker)} ran out of time`,
+  };
+  return lines[event === 'over' ? reason : event] || '';
+}
+return { readyState, rolesForRound, decideWinner, duelWords };
 })();
 const $main = (() => {
 const { createRound, step, ghostWorker, ghostHunter, readTell, scoreWork, scoreHunt, HOUSE, TICK } = $core;
 const { load, record, clear, onChange } = $store;
 const { makeView } = $draw;
 const { wake, drone, cue, toggleMute } = $sound;
-const { readyState, rolesForRound, decideWinner } = $duel;
+const { readyState, rolesForRound, decideWinner, duelWords } = $duel;
 
 const $ = (q) => document.querySelector(q);
 const boardOnly = new URLSearchParams(location.search).has('board');
@@ -614,9 +635,10 @@ function prepareDuelRound(number) {
   duelDown = { left: false, right: false };
   round = createRound();
   newAngle();
-  const role = (player, key) => duel.roles.worker === player ? `Worker. Hold ${key}.` : `Hunter. Tap ${key}.`;
-  $('#duel-left-role').textContent = role('left', 'A');
-  $('#duel-right-role').textContent = role('right', 'L');
+  $('#duelBrief h2').textContent = `Round ${number}`;
+  const role = (player) => duel.roles.worker === player ? 'Hold to fix the core' : 'Tap to rush them';
+  $('#duel-left-role').textContent = role('left');
+  $('#duel-right-role').textContent = role('right');
   refreshDuelReady();
   show('duelBrief');
 }
@@ -635,6 +657,8 @@ function beginDuel() {
 
 function refreshDuelReady() {
   const ready = readyState(duel.ready.left, duel.ready.right);
+  $('#duel-left-column').classList.toggle('ready', ready.left);
+  $('#duel-right-column').classList.toggle('ready', ready.right);
   $('#duel-left-ready').textContent = ready.left ? 'Ready' : 'Press A to get ready';
   $('#duel-right-ready').textContent = ready.right ? 'Ready' : 'Press L to get ready';
 }
@@ -642,8 +666,8 @@ function refreshDuelReady() {
 function react(events, mine) {
   for (const e of events) {
     if (e === 'visible' && mine === 'worker') cue.visible();
-    if (e === 'spotted') { cue.spotted(); say(mine === 'worker' ? 'You saw them' : 'They saw you', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
-    if (e === 'baited') { cue.baited(); say(mine === 'worker' ? 'They missed' : 'They were looking', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
+    if (e === 'spotted') { cue.spotted(); say(duel ? duelWords(duel.roles, e) : mine === 'worker' ? 'You saw them' : 'They saw you', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
+    if (e === 'baited') { cue.baited(); say(duel ? duelWords(duel.roles, e) : mine === 'worker' ? 'They missed' : 'They were looking', mine === 'worker' ? '' : '#f2412a'); newAngle(); }
     if (e === 'dash') say('');
     if (e === 'over') {
       if (round.reason === 'caught') { cue.caught(); view.hit(); } else if (round.winner === mine) cue.finished(); else cue.baited();
@@ -651,7 +675,7 @@ function react(events, mine) {
         worker: { finished: 'Core fixed', 'held off': 'You held them off', caught: 'Caught', time: 'Out of time' },
         hunter: { finished: 'They finished', 'held off': 'Out of rushes', caught: 'Got them', time: 'They ran out of time' },
       };
-      say(words[mine][round.reason], round.winner === mine ? '' : '#f2412a');
+      say(duel ? duelWords(duel.roles, e, round.reason) : words[mine][round.reason], round.winner === mine ? '' : '#f2412a');
     }
   }
 }
@@ -661,13 +685,23 @@ function showDuelResults() {
   $('#duel-verdict').textContent = winner === 'draw' ? 'Draw' : `${winner === 'left' ? 'Left' : 'Right'} player wins`;
   $('#duel-left-score').textContent = `Left: ${duel.scores.left.toLocaleString('en-US')}`;
   $('#duel-right-score').textContent = `Right: ${duel.scores.right.toLocaleString('en-US')}`;
-  const tellLine = (player, name) => {
+  const tellTable = (player, name) => {
     const tell = readTell(duel.tells[player]);
-    const value = (n) => n === null ? 'none' : secs(n);
-    return `${name}: ${tell.holds} holds. Usual ${value(tell.usual)}. Longest ${value(tell.longest)}. Reaction ${value(tell.reaction)}. Rush ${value(tell.trigger)}.`;
+    const rows = [
+      ['Looks up after', tell.usual === null ? null : secs(tell.usual)],
+      ['Longest hold', tell.longest === null ? null : secs(tell.longest)],
+      ['Reacts in', tell.reaction === null ? null : ms(tell.reaction)],
+      ['Rushes after a hold of', tell.trigger === null ? null : secs(tell.trigger)],
+    ].filter((row) => row[1] !== null);
+    const table = document.createElement('table');
+    for (const row of rows) {
+      const tr = table.insertRow();
+      row.forEach((value) => (tr.insertCell().textContent = value));
+    }
+    return [el('h3', name), table];
   };
-  $('#duel-left-tell').textContent = tellLine('left', 'Left tell');
-  $('#duel-right-tell').textContent = tellLine('right', 'Right tell');
+  $('#duel-left-tell').replaceChildren(...tellTable('left', 'Left'));
+  $('#duel-right-tell').replaceChildren(...tellTable('right', 'Right'));
   show('duelResult');
 }
 
@@ -818,9 +852,13 @@ function release(e) {
 
 addEventListener('keydown', (e) => {
   if (asking) { asking = false; $('#confirm').classList.remove('on'); if (e.code === 'KeyY') { clear(); boardOnly ? board() : attract(); } return; }
+  if (duel && state === 'duelResult') {
+    if (e.repeat) return;
+    if (e.code === 'Escape' || clock >= 1.5) { e.preventDefault(); attract(); }
+    return;
+  }
   if (e.code === 'Escape') { if (!boardOnly) attract(); return; }
   if (duel) {
-    if (state === 'duelResult') { e.preventDefault(); attract(); return; }
     if (e.repeat || e.key === 'Shift') return;
     const player = e.code === 'KeyA' ? 'left' : e.code === 'KeyL' ? 'right' : null;
     if (!player) return;
