@@ -1,4 +1,4 @@
-# Methodology (draft)
+# Methodology
 
 **Problem.** A booth game has to be learned in seconds, finished in about a minute, and still give the next person in line a reason to play.
 
@@ -8,6 +8,8 @@
 
 **Balance.** `npm run balance` plays simulated people with set reaction times against each other. The first settings let a steady one-second rhythm win almost every time, so work, spin-up and vision were tightened until rhythm alone stopped being safe.
 
-**Booth checks.** Three automated runs played 245 full games with random input, about 200 minutes of game time. Every game reset by itself, the leaderboard stayed in order, a second leaderboard window updated live, and there were no errors.
+**Booth checks.** Before the duel was added, three automated runs played 245 full one-player games with random input. Every game reset by itself, the leaderboard stayed in order, a second leaderboard window updated live, and there were no errors.
 
-**Tools.** Claude (Anthropic) wrote the first version. JetBrains Junie: _to be written once Junie has built its part. Describe only what it really did._
+**Two at the booth.** Pressing 2 starts a live duel on one keyboard, with A against L. Both sides play each role once. Duels leave the leaderboard and the saved opponent alone.
+
+**Tools.** See [HOW_IT_WAS_BUILT.md](HOW_IT_WAS_BUILT.md).
