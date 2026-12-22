@@ -5,7 +5,7 @@ const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const read = (p) => readFileSync(at(p), 'utf8');
 const strip = (code) => code.replace(/^import [^;]+;\n/gm, '').replace(/^export /gm, '');
 // Each file keeps its own scope, so names in one can't clash with another.
-const parts = { core: 'src/core.js', store: 'src/store.js', draw: 'src/draw.js', sound: 'src/sound.js', main: 'src/main.js' };
+const parts = { core: 'src/core.js', store: 'src/store.js', draw: 'src/draw.js', sound: 'src/sound.js', duel: 'src/duel.js', main: 'src/main.js' };
 let js = '';
 for (const [id, path] of Object.entries(parts)) {
   const code = read(path);

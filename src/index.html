@@ -18,6 +18,9 @@ h2{font-size:min(12vmin,9vw)}
 .press{font-size:max(18px,3.2vmin);color:var(--ink);background:var(--cream);padding:.55em .9em;justify-self:start;border-radius:.2em}
 #attract{grid-template:1fr auto/1fr auto;align-items:start}
 #attract .press{align-self:end}
+#attract .attract-instructions{align-self:end}
+#attract .attract-instructions .press{display:inline-block}
+#attract .attract-instructions p{margin-top:.7em;font-size:max(15px,2.4vmin)}
 #attract .top{grid-area:1/2/3/3;align-self:end;text-align:left;min-width:22vmin}
 .top b{font-family:"Archivo Black";font-weight:400;display:block;margin-bottom:.4em}
 .top li,.board li{display:flex;justify-content:space-between;gap:1.6em;list-style:none;font-variant-numeric:tabular-nums}
@@ -33,6 +36,10 @@ h2{font-size:min(12vmin,9vw)}
 #tell dd{margin:0;font-size:max(20px,4vmin);line-height:1.1}
 #call{place-content:center;text-align:center}
 #call .big{font-size:24vmin;color:var(--cream);-webkit-text-stroke:0}
+#duelBrief{grid-template-columns:1fr;align-content:space-between;background:var(--ink)}
+#duelBrief .players{display:grid;grid-template-columns:1fr 1fr;gap:6vw}
+#duelBrief .players p{margin-top:1em;font-size:max(18px,3vmin)}
+#duelBrief .players .ready{color:var(--dim)}
 #say{position:fixed;left:7vw;bottom:7vmin;font-family:"Archivo Black";font-size:5.4vmin;line-height:1;letter-spacing:-.03em;pointer-events:none;max-width:17vw}
 #role{position:fixed;left:7vw;top:7vmin;pointer-events:none;max-width:20vw;font-size:max(16px,2.8vmin)}
 #result{grid-template-columns:1fr 1fr;gap:6vw;background:var(--ink);align-content:space-between}
@@ -42,6 +49,11 @@ h2{font-size:min(12vmin,9vw)}
 #result td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #mine{align-self:start}
 #mine h2{font-size:7.5vmin;margin-bottom:.5em}
+#duelResult{grid-template-columns:1fr;align-content:space-between;gap:3vmin;background:var(--ink)}
+#duelResult .duel-scores,#duelResult .duel-tells{display:grid;grid-template-columns:1fr 1fr;gap:4vw}
+#duelResult .duel-scores p{font-size:min(10vmin,7vw)}
+#duelResult .duel-tells p{font-size:max(15px,2vmin);line-height:1.35;color:var(--dim)}
+#duelResult .press{font-size:max(16px,2.4vmin)}
 #name{display:flex;gap:2vmin;grid-column:1/3;align-items:end}
 #name span{font-family:"Archivo Black";font-size:14vmin;line-height:1;width:1.05em;text-align:center;border-bottom:.8vmin solid #444a5c;color:var(--dim)}
 #name span.at{border-color:var(--cream);color:var(--cream)}
@@ -59,10 +71,12 @@ h2{font-size:min(12vmin,9vw)}
 <body>
 <canvas id="c"></canvas>
 <div id="role"></div><div id="say" role="status"></div>
-<section id="attract" class="screen"><h1>Tunnel<br>Vision</h1><div class="press">Press any key to take the seat</div><div class="top"><b>Best today</b><ol></ol></div></section>
+<section id="attract" class="screen"><h1>Tunnel<br>Vision</h1><div class="attract-instructions"><div class="press">Press any key to take the seat</div><p>Press 2 for a duel.</p></div><div class="top"><b>Best today</b><ol></ol></div></section>
 <section id="brief" class="screen"><h2></h2><div class="rules"></div><div class="press"></div><div id="tell"></div></section>
 <section id="call" class="screen"><div class="big"></div></section>
+<section id="duelBrief" class="screen"><h2>Get ready</h2><div class="players"><div><h3>Left player</h3><p id="duel-left-role"></p><p id="duel-left-ready" class="ready"></p></div><div><h3>Right player</h3><p id="duel-right-role"></p><p id="duel-right-ready" class="ready"></p></div></div><div class="press">Press your key when ready</div></section>
 <section id="result" class="screen"><div><p id="verdict"></p><div class="big score"></div></div><div id="mine"></div><div id="name"></div></section>
+<section id="duelResult" class="screen"><h2 id="duel-verdict"></h2><div class="duel-scores"><p id="duel-left-score"></p><p id="duel-right-score"></p></div><div class="duel-tells"><p id="duel-left-tell"></p><p id="duel-right-tell"></p></div><div class="press">Press any key or wait 12 seconds</div></section>
 <section id="board" class="screen board"><h2>Best today</h2><ol></ol><p class="chair"></p></section>
 <div id="confirm">Clear every score and the last player? Press Y to clear, any other key to keep them.</div>
 <script type="module">/*SCRIPT*/</script>

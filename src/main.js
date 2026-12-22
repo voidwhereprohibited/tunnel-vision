@@ -2,6 +2,7 @@ import { createRound, step, ghostWorker, ghostHunter, readTell, scoreWork, score
 import { load, record, clear, onChange } from './store.js';
 import { makeView } from './draw.js';
 import { wake, drone, cue, toggleMute } from './sound.js';
+import { readyState, rolesForRound, decideWinner } from './duel.js';
 
 const $ = (q) => document.querySelector(q);
 const boardOnly = new URLSearchParams(location.search).has('board');
@@ -12,6 +13,7 @@ const RUDE = ['ASS', 'FUK', 'FUC', 'FUX', 'CUM', 'FAG', 'NIG', 'KKK', 'TIT', 'JE
 
 let state = 'attract', clock = 0, idle = 0, down = false, pressed = false;
 let round, angle = 0, demo, me = {}, letters, slot, letterAge, fresh, asking = false;
+let duel = null, duelDown = { left: false, right: false }, duelPressed = { left: false, right: false }, duelActivity = false;
 
 /* ---------- words ---------- */
 const secs = (n) => `${n.toFixed(1)} seconds`;
@@ -20,7 +22,8 @@ const el = (tag, text, cls) => Object.assign(document.createElement(tag), { text
 
 function show(name) {
   state = name;
-  clock = idle = 0;
+  clock = 0;
+  if (!duel) idle = 0;
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === name);
   const playing = name === 'round' || name === 'over';
   if (!playing) { $('#role').textContent = ''; say(''); drone(0); }
@@ -39,6 +42,11 @@ function listBoard(target, limit) {
 
 /* ---------- screens ---------- */
 function attract() {
+  duel = null;
+  duelDown = { left: false, right: false };
+  duelPressed = { left: false, right: false };
+  duelActivity = false;
+  down = pressed = false;
   fresh = null;
   demo = { worker: ghostWorker(load().ghost), hunter: ghostHunter(load().ghost) };
   round = createRound();
@@ -83,10 +91,48 @@ function begin() {
 
 function start() {
   show('round');
-  $('#role').textContent = me.part === 'worker' ? 'Hold to work. Let go when you see red.' : 'Press to rush while they hold.';
+  if (duel) {
+    const worker = duel.roles.worker === 'left' ? 'Left' : 'Right';
+    const hunter = duel.roles.hunter === 'left' ? 'Left' : 'Right';
+    $('#role').textContent = `${worker} works. ${hunter} rushes.`;
+  } else {
+    $('#role').textContent = me.part === 'worker' ? 'Hold to work. Let go when you see red.' : 'Press to rush while they hold.';
+  }
 }
 
 const newAngle = () => { angle = Math.random() * Math.PI * 2; };
+
+function prepareDuelRound(number) {
+  duel.roundNumber = number;
+  duel.roles = rolesForRound(number);
+  duel.ready = { left: false, right: false };
+  duelDown = { left: false, right: false };
+  round = createRound();
+  newAngle();
+  const role = (player, key) => duel.roles.worker === player ? `Worker. Hold ${key}.` : `Hunter. Tap ${key}.`;
+  $('#duel-left-role').textContent = role('left', 'A');
+  $('#duel-right-role').textContent = role('right', 'L');
+  refreshDuelReady();
+  show('duelBrief');
+}
+
+function beginDuel() {
+  duel = {
+    scores: { left: 0, right: 0 },
+    tells: {
+      left: { holds: [], reactions: [], triggers: [] },
+      right: { holds: [], reactions: [], triggers: [] },
+    },
+  };
+  idle = 0;
+  prepareDuelRound(1);
+}
+
+function refreshDuelReady() {
+  const ready = readyState(duel.ready.left, duel.ready.right);
+  $('#duel-left-ready').textContent = ready.left ? 'Ready' : 'Press A to get ready';
+  $('#duel-right-ready').textContent = ready.right ? 'Ready' : 'Press L to get ready';
+}
 
 function react(events, mine) {
   for (const e of events) {
@@ -103,6 +149,21 @@ function react(events, mine) {
       say(words[mine][round.reason], round.winner === mine ? '' : '#f2412a');
     }
   }
+}
+
+function showDuelResults() {
+  const winner = decideWinner(duel.scores.left, duel.scores.right);
+  $('#duel-verdict').textContent = winner === 'draw' ? 'Draw' : `${winner === 'left' ? 'Left' : 'Right'} player wins`;
+  $('#duel-left-score').textContent = `Left: ${duel.scores.left.toLocaleString('en-US')}`;
+  $('#duel-right-score').textContent = `Right: ${duel.scores.right.toLocaleString('en-US')}`;
+  const tellLine = (player, name) => {
+    const tell = readTell(duel.tells[player]);
+    const value = (n) => n === null ? 'none' : secs(n);
+    return `${name}: ${tell.holds} holds. Usual ${value(tell.usual)}. Longest ${value(tell.longest)}. Reaction ${value(tell.reaction)}. Rush ${value(tell.trigger)}.`;
+  };
+  $('#duel-left-tell').textContent = tellLine('left', 'Left tell');
+  $('#duel-right-tell').textContent = tellLine('right', 'Right tell');
+  show('duelResult');
 }
 
 function results() {
@@ -157,8 +218,12 @@ function board() {
 function tick() {
   const press = pressed;
   pressed = false;
+  const duelPress = duelPressed;
+  duelPressed = { left: false, right: false };
+  const activity = duelActivity;
+  duelActivity = false;
   clock += TICK;
-  idle = down || press ? 0 : idle + TICK;
+  idle = duel ? (activity ? 0 : idle + TICK) : (down || press ? 0 : idle + TICK);
   if (boardOnly) return;
 
   if (state === 'attract') {
@@ -170,24 +235,52 @@ function tick() {
     if (press) { me = {}; brief('worker'); }
   } else if (state === 'brief') {
     if (press && clock > 0.35) begin();
+  } else if (state === 'duelBrief') {
+    if (readyState(duel.ready.left, duel.ready.right).ready) {
+      show('call');
+      $('#call .big').textContent = '3';
+      cue.count();
+    }
   } else if (state === 'call') {
     const n = 3 - Math.floor(clock / 0.6);
     if (n < 1) { cue.go(); start(); } else if ($('#call .big').textContent !== String(n)) { $('#call .big').textContent = n; cue.count(); }
   } else if (state === 'round') {
-    const mine = me.part;
-    const foe = me.foe(round);
-    step(round, mine === 'worker' ? { hold: down, strike: foe.strike } : { hold: foe.hold, strike: press });
-    drone(round.holding ? 1 : 0, round.work / round.rules.work);
-    react(round.events, mine);
-    if (round.winner) {
-      const keep = { score: mine === 'worker' ? scoreWork(round) : scoreHunt(round), won: round.winner === mine, log: round.log };
-      me[mine === 'worker' ? 'work' : 'hunt'] = keep;
-      drone(0);
-      state = 'over';
-      clock = 0;
+    if (duel) {
+      const { worker, hunter } = duel.roles;
+      step(round, { hold: duelDown[worker], strike: duelPress[hunter] });
+      drone(round.holding ? 1 : 0, round.work / round.rules.work);
+      react(round.events, 'worker');
+      if (round.winner) {
+        duel.scores[worker] += scoreWork(round);
+        duel.scores[hunter] += scoreHunt(round);
+        duel.tells[worker].holds = round.log.holds;
+        duel.tells[worker].reactions = round.log.reactions;
+        duel.tells[hunter].triggers = round.log.triggers;
+        drone(0);
+        state = 'over';
+        clock = 0;
+      }
+    } else {
+      const mine = me.part;
+      const foe = me.foe(round);
+      step(round, mine === 'worker' ? { hold: down, strike: foe.strike } : { hold: foe.hold, strike: press });
+      drone(round.holding ? 1 : 0, round.work / round.rules.work);
+      react(round.events, mine);
+      if (round.winner) {
+        const keep = { score: mine === 'worker' ? scoreWork(round) : scoreHunt(round), won: round.winner === mine, log: round.log };
+        me[mine === 'worker' ? 'work' : 'hunt'] = keep;
+        drone(0);
+        state = 'over';
+        clock = 0;
+      }
     }
   } else if (state === 'over') {
-    if (clock > 1.7) me.part === 'worker' ? brief('hunter') : results();
+    if (clock > 1.7) {
+      if (duel) duel.roundNumber === 1 ? prepareDuelRound(2) : showDuelResults();
+      else me.part === 'worker' ? brief('hunter') : results();
+    }
+  } else if (state === 'duelResult') {
+    if (clock >= 12) attract();
   } else if (state === 'result' && clock > 0.6) {
     if (press) letterAge = 0;
     if (down && letterAge >= 0) {
@@ -202,19 +295,47 @@ function tick() {
   } else if (state === 'board') {
     if (clock > 10 || (press && clock > 1)) attract();
   }
-  if (idle > IDLE && !['attract', 'round', 'over', 'call'].includes(state)) attract();
+  if (duel && idle > IDLE) attract();
+  else if (idle > IDLE && !['attract', 'round', 'over', 'call'].includes(state)) attract();
 }
 
 /* ---------- the one button ---------- */
-const push = () => { wake(); if (!down) pressed = true; down = true; };
-const release = () => { down = false; };
+const push = () => { if (duel) return; wake(); if (!down) pressed = true; down = true; };
+function release(e) {
+  if (duel) {
+    if (e?.code === 'KeyA') duelDown.left = false;
+    else if (e?.code === 'KeyL') duelDown.right = false;
+    else if (e?.type === 'blur') duelDown = { left: false, right: false };
+    return;
+  }
+  down = false;
+}
 
 addEventListener('keydown', (e) => {
   if (asking) { asking = false; $('#confirm').classList.remove('on'); if (e.code === 'KeyY') { clear(); boardOnly ? board() : attract(); } return; }
+  if (e.code === 'Escape') { if (!boardOnly) attract(); return; }
+  if (duel) {
+    if (state === 'duelResult') { e.preventDefault(); attract(); return; }
+    if (e.repeat || e.key === 'Shift') return;
+    const player = e.code === 'KeyA' ? 'left' : e.code === 'KeyL' ? 'right' : null;
+    if (!player) return;
+    e.preventDefault();
+    wake();
+    if (!duelDown[player]) {
+      duelDown[player] = true;
+      duelPressed[player] = true;
+      duelActivity = true;
+    }
+    if (state === 'duelBrief' && !duel.ready[player]) {
+      duel.ready[player] = true;
+      refreshDuelReady();
+    }
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
   if (e.shiftKey && e.code === 'Delete') { asking = true; $('#confirm').classList.add('on'); return; }
   if (e.key === 'Shift' || e.repeat) return;
-  if (e.code === 'Escape') { if (!boardOnly) attract(); return; }
+  if (state === 'attract' && (e.code === 'Digit2' || e.code === 'Numpad2')) { e.preventDefault(); wake(); beginDuel(); return; }
   if (state === 'result' && /^[a-z]$/i.test(e.key)) { letters[slot] = e.key.toUpperCase().charCodeAt(0) - 65; return lockLetter(); }
   if (e.code === 'KeyM' && state === 'attract') return void toggleMute();
   e.preventDefault();
@@ -239,7 +360,7 @@ function advance(dt) {
   spare = Math.min(spare + dt, 0.25);
   while (spare >= TICK) { tick(); spare -= TICK; }
   const wide = innerWidth > innerHeight;
-  if (!boardOnly) view.draw(round, { angle, me: state === 'attract' ? 'hunter' : me.part, dt, still, side: state === 'attract' && wide ? 0.2 : 0 });
+  if (!boardOnly) view.draw(round, { angle, me: duel ? 'worker' : state === 'attract' ? 'hunter' : me.part, dt, still, side: state === 'attract' && wide ? 0.2 : 0 });
 }
 function frame(now) {
   readPad();
