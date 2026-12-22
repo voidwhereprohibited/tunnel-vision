@@ -1,0 +1,1 @@
+{"name":"tunnel-vision","version":"0.1.0","type":"module","license":"MIT","scripts":{"test":"node --test","build":"node tools/build.mjs","balance":"node tools/balance.mjs"}}
